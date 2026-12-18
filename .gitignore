@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.app/
+dist/
+.fixedshot-build.*/
+.fixedshot-package.*/
