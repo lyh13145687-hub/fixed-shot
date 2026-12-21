@@ -3,11 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 APP_DIR="固定位截图.app"
-VERSION="1.3.0"
+VERSION="1.3.1"
 SIGN_IDENTITY="${FIXEDSHOT_SIGN_IDENTITY:--}"
 FINGERPRINT=$(
   {
-    shasum -a 256 FixedShot.swift build.sh icon.png
+    shasum -a 256 FixedShot.swift build.sh icon.png render-icon.swift
     swiftc --version 2>&1
     printf '%s\n' "$SIGN_IDENTITY"
   } | shasum -a 256 | cut -d ' ' -f 1
@@ -29,12 +29,16 @@ cleanup() {
 }
 trap cleanup EXIT
 ICONSET="$STAGE/AppIcon.iconset"
+ICON_PNG="$STAGE/AppIcon.png"
+MODULE_CACHE="${TMPDIR:-/tmp/}/fixedshot-swift-module-cache"
 mkdir -p "$NEW_APP/Contents/MacOS" "$NEW_APP/Contents/Resources" "$ICONSET"
 
+swift -module-cache-path "$MODULE_CACHE" render-icon.swift icon.png "$ICON_PNG"
+
 for size in 16 32 128 256 512; do
-  sips -z "$size" "$size" icon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+  sips -z "$size" "$size" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
   retina_size=$((size * 2))
-  sips -z "$retina_size" "$retina_size" icon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+  sips -z "$retina_size" "$retina_size" "$ICON_PNG" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$NEW_APP/Contents/Resources/AppIcon.icns"
 
@@ -75,7 +79,7 @@ for arch in arm64 x86_64; do
   printf '正在编译 %s…\n' "$arch"
   swiftc -O -parse-as-library FixedShot.swift \
     -target "${arch}-apple-macosx14.0" \
-    -module-cache-path "${TMPDIR:-/tmp/}/fixedshot-swift-module-cache" \
+    -module-cache-path "$MODULE_CACHE" \
     -o "$STAGE/FixedShot-$arch" \
     -framework AppKit \
     -framework Carbon \
